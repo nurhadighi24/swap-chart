@@ -1,65 +1,169 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useRef, useState } from 'react';
+import { createSwapy } from 'swapy';
+import './globals.css';
+import { DynamicChart } from '@/components';
+
+type ChartType = 'line' | 'bar' | 'pie';
+type DatasetType = 'sales' | 'traffic' | 'users';
+
+type SlotChart = {
+  type: ChartType;
+  dataset: DatasetType;
+} | null;
+
+type Mode = 'slot' | 'builder';
+
+export default function Page() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  /* MODE */
+  const [mode, setMode] = useState<Mode>('builder');
+
+  /* BUILDER MODE (GLOBAL) */
+  const [slots, setSlots] = useState<SlotChart[]>([null, null, null]);
+  const [chartType, setChartType] = useState<ChartType>('line');
+  const [dataset, setDataset] = useState<DatasetType>('sales');
+
+  /* SLOT MODE (PER SLOT) */
+  const [slotConfig, setSlotConfig] = useState<
+    { type: ChartType; dataset: DatasetType; active: boolean }[]
+  >([
+    { type: 'line', dataset: 'sales', active: false },
+    { type: 'bar', dataset: 'traffic', active: false },
+    { type: 'pie', dataset: 'users', active: false },
+  ]);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const swapy = createSwapy(containerRef.current, { animation: 'spring' });
+    return () => swapy.destroy();
+  }, []);
+
+  /* BUILDER ADD */
+  const handleAddChart = () => {
+    const emptyIndex = slots.findIndex((s) => s === null);
+    if (emptyIndex === -1) return;
+
+    const next = [...slots];
+    next[emptyIndex] = { type: chartType, dataset };
+    setSlots(next);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <>
+      {/* MODE SWITCH */}
+      <div className='mode-switch'>
+        <button
+          className={mode === 'builder' ? 'active' : ''}
+          onClick={() => setMode('builder')}
+        >
+          Builder Mode
+        </button>
+        <button
+          className={mode === 'slot' ? 'active' : ''}
+          onClick={() => setMode('slot')}
+        >
+          Slot Mode
+        </button>
+      </div>
+
+      {/* GLOBAL CONTROL (BUILDER MODE ONLY) */}
+      {mode === 'builder' && (
+        <div className='global-control'>
+          <select
+            value={chartType}
+            onChange={(e) => setChartType(e.target.value as ChartType)}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <option value='line'>Line Chart</option>
+            <option value='bar'>Bar Chart</option>
+            <option value='pie'>Pie Chart</option>
+          </select>
+
+          <select
+            value={dataset}
+            onChange={(e) => setDataset(e.target.value as DatasetType)}
           >
-            Documentation
-          </a>
+            <option value='sales'>Sales</option>
+            <option value='traffic'>Traffic</option>
+            <option value='users'>Users</option>
+          </select>
+
+          <button onClick={handleAddChart}>Add Chart</button>
         </div>
-      </main>
-    </div>
+      )}
+
+      {/* GRID */}
+      <div ref={containerRef} className='dashboard'>
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            data-swapy-slot={`slot-${i + 1}`}
+            className={`slot ${i === 2 ? 'slot-full' : ''}`}
+          >
+            <div data-swapy-item={`item-${i}`} className='card'>
+              {mode === 'builder' ? (
+                slots[i] ? (
+                  <DynamicChart
+                    type={slots[i]!.type}
+                    datasetKey={slots[i]!.dataset}
+                  />
+                ) : (
+                  <div className='empty'>Empty Slot</div>
+                )
+              ) : (
+                <>
+                  {!slotConfig[i].active ? (
+                    <div className='empty'>
+                      <select
+                        value={slotConfig[i].type}
+                        onChange={(e) => {
+                          const next = [...slotConfig];
+                          next[i].type = e.target.value as ChartType;
+                          setSlotConfig(next);
+                        }}
+                      >
+                        <option value='line'>Line</option>
+                        <option value='bar'>Bar</option>
+                        <option value='pie'>Pie</option>
+                      </select>
+
+                      <select
+                        value={slotConfig[i].dataset}
+                        onChange={(e) => {
+                          const next = [...slotConfig];
+                          next[i].dataset = e.target.value as DatasetType;
+                          setSlotConfig(next);
+                        }}
+                      >
+                        <option value='sales'>Sales</option>
+                        <option value='traffic'>Traffic</option>
+                        <option value='users'>Users</option>
+                      </select>
+
+                      <button
+                        onClick={() => {
+                          const next = [...slotConfig];
+                          next[i].active = true;
+                          setSlotConfig(next);
+                        }}
+                      >
+                        Add Chart
+                      </button>
+                    </div>
+                  ) : (
+                    <DynamicChart
+                      type={slotConfig[i].type}
+                      datasetKey={slotConfig[i].dataset}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
